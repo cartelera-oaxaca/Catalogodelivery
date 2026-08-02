@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Productos H-K - El Punto</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;600&family=Inter:wght@300;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{background:#080808;color:#fff;font-family:Inter,sans-serif;min-height:100vh;padding-bottom:40px}
+.header{max-width:1100px;margin:0 auto;padding:24px;display:flex;justify-content:space-between;align-items:center}
+.header h1{font-family:'Cormorant Garamond';font-weight:300;letter-spacing:2px;font-size:22px}
+.header span{font-size:10px;letter-spacing:2px;color:#555;border:1px solid #1e1e1e;padding:7px 14px;border-radius:20px}
+.grid{max-width:1100px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.prod{background:#111;border:1px solid #1e1e1e;border-radius:18px;overflow:hidden;cursor:pointer;transition:0.2s}
+.prod:active{transform:scale(0.98);border-color:#d4af37}
+.prod img{width:100%;height:160px;object-fit:cover;display:block;background:#0a0a0a}
+.prod-info{padding:12px}
+.prod-precio{display:flex;gap:8px;align-items:center;margin-top:4px}
+.precio-j{font-size:12px;color:#666}
+.precio-j.tachado{text-decoration:line-through}
+.precio-k{font-size:14px;color:#d4af37;font-weight:600}
+.badge{font-size:9px;letter-spacing:1px;background:#d4af37;color:#000;padding:3px 7px;border-radius:10px;font-weight:600}
+#modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);backdrop-filter:blur(12px);display:none;justify-content:center;align-items:center;z-index:99;padding:20px}
+#modal.active{display:flex}
+.modal-box{max-width:500px;width:100%;background:#111;border:1px solid #222;border-radius:20px;overflow:hidden}
+.modal-box img{width:100%;max-height:60vh;object-fit:contain;background:#000;display:block}
+.modal-foot{padding:18px;display:flex;justify-content:space-between;align-items:center}
+.btn-add{width:100%;background:#f5f3ef;color:#000;border:none;padding:14px;border-radius:30px;font-weight:600;cursor:pointer;margin-top:12px}
+.btn-add:hover{background:#d4af37}
+</style>
+</head>
+<body>
+
+<div class="header">
+<h1>EL PUNTO <b style="color:#d4af37">PRODUCTOS</b></h1>
+<span id="count">0 PRODUCTOS</span>
+</div>
+
+<div class="grid" id="grid">
+<div style="grid-column:1/-1;text-align:center;color:#555;padding:40px;font-size:12px;letter-spacing:1px">CARGANDO HOJA H-K...</div>
+</div>
+
+<div id="modal" onclick="if(event.target.id==='modal') cerrar()">
+<div class="modal-box">
+<img id="m_img" src="">
+<div style="padding:18px">
+<div id="m_precios" style="display:flex;gap:10px;align-items:center"></div>
+<button class="btn-add" onclick="agregarCarrito()">AGREGAR AL CARRITO</button>
+<button onclick="cerrar()" style="width:100%;background:none;border:none;color:#555;font-size:11px;margin-top:12px;cursor:pointer;letter-spacing:1px">CERRAR</button>
+</div>
+</div>
+</div>
+
+<script>
+const SHEET_ID = "1Ps-KB8xCbw9Adbh5kRQJlucTd67ZJxQNlAT3K42Z0Ng";
+let productos = [];
+let seleccionado = null;
+let carrito = JSON.parse(localStorage.getItem('punto_hk'))||[];
+
+async function cargar(){
+  try{
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`;
+    const res = await fetch(url);
+    const txt = await res.text();
+    const json = JSON.parse(txt.substr(47).slice(0,-2));
+    const rows = json.table.rows;
+    
+    productos = [];
+    rows.forEach((row,i)=>{
+      if(i===0) return; // salta encabezado si tiene
+      const c = row.c;
+      const H = c[7]?.v; // H = index 7
+      const I = c[8]?.v; // I = 8
+      const J = c[9]?.v; // J = 9
+      const K = c[10]?.v; // K = 10
+      if(H){ productos.push({h:H, i:I||H, j:J||0, k:K||""}); }
+    });
+
+    render();
+  }catch(e){
+    document.getElementById('grid').innerHTML = `<div style="grid-column:1/-1;color:#d4af37;text-align:center;padding:30px">Error: Haga la hoja pública may.<br>Compartir > Cualquier persona con el vínculo</div>`;
+    console.log(e);
+  }
+}
+
+function render(){
+  const grid = document.getElementById('grid');
+  document.getElementById('count').innerText = productos.length + " PRODUCTOS";
+  if(productos.length===0){ grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#555;padding:40px">Llene H, I, J, K en la hoja may, está vacía</div>`; return; }
+  
+  grid.innerHTML = productos.map((p, idx)=>`
+    <div class="prod" onclick="abrir(${idx})">
+      <img src="${p.h}" loading="lazy" onerror="this.src='https://via.placeholder.com/300?text=Sin+Imagen'">
+      <div class="prod-info">
+        <div class="prod-precio">
+          <span class="precio-j ${p.k ? 'tachado' : ''}" style="${!p.k ? 'color:#d4af37;font-weight:600;font-size:14px' : ''}">$${p.j}</span>
+          ${p.k ? `<span class="precio-k">$${p.k}</span>` : ''}
+        </div>
+        ${p.k ? `<div style="margin-top:6px"><span class="badge">OFERTA</span></div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function abrir(idx){
+  seleccionado = productos[idx];
+  document.getElementById('m_img').src = seleccionado.i;
+  document.getElementById('m_precios').innerHTML = `
+    <span class="precio-j ${seleccionado.k ? 'tachado' : ''}" style="${!seleccionado.k ? 'color:#d4af37;font-weight:600;font-size:18px' : ''}">$${seleccionado.j}</span>
+    ${seleccionado.k ? `<span class="precio-k" style="font-size:20px">$${seleccionado.k}</span>` : ''}
+  `;
+  document.getElementById('modal').classList.add('active');
+}
+function cerrar(){ document.getElementById('modal').classList.remove('active'); }
+
+function agregarCarrito(){
+  if(!seleccionado) return;
+  carrito.push(seleccionado);
+  localStorage.setItem('punto_hk', JSON.stringify(carrito));
+  cerrar();
+  alert('Agregado may: $' + (seleccionado.k || seleccionado.j));
+  document.getElementById('count').innerText = carrito.length + " EN CARRITO";
+}
+
+cargar();
+</script>
+</body>
+</html>
